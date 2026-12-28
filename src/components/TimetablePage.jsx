@@ -57,6 +57,26 @@ export function TimetablePage({
   const nextUpItem = todayTimeline.find((i) => i.isNextUp) || null;
   const completedCount = todayTimeline.filter((i) => i.status === 'completed').length;
   const remainingCount = todayTimeline.filter((i) => i.status === 'upcoming').length;
+  const hasClassesToday = todayTimeline.length > 0;
+  const allDoneToday = hasClassesToday && !ongoingItem && !nextUpItem && completedCount === todayTimeline.length;
+
+  const nextDayInfo = useMemo(() => {
+    const startIdx = now.getDay();
+    for (let offset = 1; offset <= 7; offset += 1) {
+      const candidateDay = dayNames[(startIdx + offset) % 7];
+      const daySlots = timetable.grid?.[candidateDay] || [];
+      const tl = buildDayTimeline(daySlots, null, false);
+      if (tl.length > 0) {
+        return {
+          day: candidateDay,
+          isTomorrow: offset === 1,
+          firstItem: tl[0],
+          totalClasses: tl.length,
+        };
+      }
+    }
+    return null;
+  }, [timetable.grid, now]);
 
   const formattedTime = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
@@ -68,7 +88,7 @@ export function TimetablePage({
           <div className="stat-label">
             <span className="tt-label-inline">
               {ongoingItem && <span className="live-pulse-dot" />}
-              Happening Now • {formattedTime}
+              {ongoingItem ? 'Live Now' : 'Right Now'} • {formattedTime}
             </span>
           </div>
           {ongoingItem ? (
@@ -83,22 +103,48 @@ export function TimetablePage({
                 <strong>{ongoingItem.statusNote}</strong>
               </div>
             </>
+          ) : allDoneToday ? (
+            <>
+              <div className="tt-hero-class" style={{ color: 'var(--safe-text)' }}>
+                Done for Today
+              </div>
+              <div className="stat-sub">
+                All {todayTimeline.length} {todayTimeline.length === 1 ? 'session' : 'sessions'} completed
+              </div>
+            </>
+          ) : hasClassesToday && nextUpItem ? (
+            <>
+              <div className="tt-hero-class" style={{ color: 'var(--text-secondary)' }}>
+                {completedCount === 0 ? 'Free Morning' : 'On a Break'}
+              </div>
+              <div className="stat-sub">
+                {completedCount === 0
+                  ? `First class starts at ${nextUpItem.slot.split('-')[0]}`
+                  : `Free until ${nextUpItem.slot.split('-')[0]}`}
+              </div>
+            </>
           ) : (
             <>
               <div className="tt-hero-class" style={{ color: 'var(--text-secondary)' }}>
-                {timetable.days?.includes(todayName) ? 'No Ongoing Class' : 'Weekend / Off Day'}
+                Day Off
               </div>
-              <div className="stat-sub">
-                {nextUpItem
-                  ? `Break until ${nextUpItem.slot.split('-')[0]}`
-                  : 'All classes for today have wrapped up'}
-              </div>
+              <div className="stat-sub">No classes or labs scheduled today</div>
             </>
           )}
         </div>
 
         <div className="stat-card">
-          <div className="stat-label">Up Next</div>
+          <div className="stat-label">
+            {nextUpItem
+              ? 'Up Next'
+              : ongoingItem
+              ? 'After This'
+              : nextDayInfo
+              ? nextDayInfo.isTomorrow
+                ? `Tomorrow (${nextDayInfo.day.slice(0, 3)})`
+                : `Next (${nextDayInfo.day.slice(0, 3)})`
+              : 'Up Next'}
+          </div>
           {nextUpItem ? (
             <>
               <div className="tt-hero-class">
@@ -113,29 +159,69 @@ export function TimetablePage({
                 </strong>
               </div>
             </>
+          ) : ongoingItem ? (
+            <>
+              <div className="tt-hero-class" style={{ color: 'var(--safe-text)' }}>
+                Last Session Today
+              </div>
+              <div className="stat-sub">
+                {nextDayInfo
+                  ? `Next: ${nextDayInfo.isTomorrow ? 'Tomorrow' : nextDayInfo.day.slice(0, 3)} at ${nextDayInfo.firstItem.slot.split('-')[0]}`
+                  : 'You’re free once this wraps up'}
+              </div>
+            </>
+          ) : nextDayInfo ? (
+            <>
+              <div className="tt-hero-class">
+                {subjectNameLookup[nextDayInfo.firstItem.entries[0]?.code] ||
+                  nextDayInfo.firstItem.entries[0]?.name}
+              </div>
+              <div className="stat-sub">
+                <span className="mono">{nextDayInfo.firstItem.slot}</span>
+                {nextDayInfo.firstItem.entries[0]?.room
+                  ? ` • ${nextDayInfo.firstItem.entries[0].room}`
+                  : ''}{' '}
+                • {nextDayInfo.totalClasses} scheduled
+              </div>
+            </>
           ) : (
             <>
               <div className="tt-hero-class" style={{ color: 'var(--text-secondary)' }}>
-                Nothing Remaining
+                Schedule Clear
               </div>
-              <div className="stat-sub">
-                {timetable.days?.includes(todayName)
-                  ? 'No more upcoming classes or labs today'
-                  : 'Check Monday–Friday tabs below'}
-              </div>
+              <div className="stat-sub">Check weekly schedule below</div>
             </>
           )}
         </div>
 
         <div className="stat-card">
-          <div className="stat-label">Today&apos;s Progress ({todayName.slice(0, 3)})</div>
-          <div className="stat-value tabular">
-            {completedCount} / {todayTimeline.length}
-          </div>
-          <div className="stat-sub">
-            {completedCount} over • {ongoingItem ? '1 live • ' : ''}
-            {remainingCount} upcoming
-          </div>
+          <div className="stat-label">Today ({todayName.slice(0, 3)})</div>
+          {hasClassesToday ? (
+            <>
+              <div
+                className="stat-value tabular"
+                style={allDoneToday ? { color: 'var(--safe-text)' } : undefined}
+              >
+                {completedCount} / {todayTimeline.length}
+              </div>
+              <div className="stat-sub">
+                {allDoneToday
+                  ? '100% done • All sessions wrapped'
+                  : `${completedCount} done • ${ongoingItem ? '1 live • ' : ''}${remainingCount} left`}
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="stat-value" style={{ fontSize: 22, color: 'var(--text-secondary)' }}>
+                Rest Day
+              </div>
+              <div className="stat-sub">
+                {nextDayInfo
+                  ? `${nextDayInfo.totalClasses} classes on ${nextDayInfo.day.slice(0, 3)}`
+                  : 'No classes scheduled'}
+              </div>
+            </>
+          )}
         </div>
       </section>
 
@@ -278,7 +364,7 @@ export function TimetablePage({
                         : item.isNextUp
                         ? `Next Up • ${item.statusNote}`
                         : item.status === 'completed'
-                        ? 'Over'
+                        ? 'Done'
                         : item.statusNote || 'Scheduled'}
                     </span>
                   </div>
