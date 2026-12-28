@@ -123,6 +123,9 @@ export function createApp() {
   app.use(express.static(DIST_DIR));
   app.get('*', (req, res, next) => {
     if (req.path.startsWith('/api/')) return next();
+    if (req.path.startsWith('/_vercel/')) {
+      return res.type('application/javascript').send('');
+    }
     res.sendFile(path.join(DIST_DIR, 'index.html'), (err) => {
       if (err) {
         res.status(404).send('Frontend build not found. Run "npm run build" or "npm run dev".');
