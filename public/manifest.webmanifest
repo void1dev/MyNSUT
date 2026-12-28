@@ -1,0 +1,17 @@
+{
+  "name": "MyNSUT — Attendance & Timetable",
+  "short_name": "MyNSUT",
+  "description": "NSUT IMS Attendance, Bunk Planner & Daily Timetable",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#eff3fa",
+  "theme_color": "#d9263e",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
